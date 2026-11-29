@@ -24,11 +24,15 @@ import java.util.UUID;
 public class AuthService {
     private final UserRepository users;
     private final SecretKey key;
+    private final long jwtTtlSeconds;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
     private final String dummyHash = bcrypt.encode(UUID.randomUUID().toString());
 
-    public AuthService(UserRepository users, @Value("${JWT_SECRET}") String secret) {
+    public AuthService(UserRepository users, @Value("${JWT_SECRET}") String secret,
+                       @Value("${campus.auth.jwt-ttl-seconds:3600}") long jwtTtlSeconds) {
         this.users = users;
+        if (jwtTtlSeconds <= 0) throw new IllegalArgumentException("JWT TTL must be positive");
+        this.jwtTtlSeconds = jwtTtlSeconds;
         byte[] decoded = Base64.getDecoder().decode(secret);
         if (decoded.length < 64) throw new IllegalArgumentException("JWT_SECRET must decode to at least 64 bytes");
         this.key = Keys.hmacShaKeyFor(decoded);
@@ -47,7 +51,7 @@ public class AuthService {
         Instant now = Instant.now();
         var builder = Jwts.builder().subject(user.id)
                 .claim("username", user.username()).claim("role", user.role().name())
-                .issuedAt(Date.from(now)).expiration(Date.from(now.plusSeconds(3600)));
+                .issuedAt(Date.from(now)).expiration(Date.from(now.plusSeconds(jwtTtlSeconds)));
         if (user.role() == Role.STUDENT) builder.claim("studentId", user.id);
         String jwt = builder.signWith(key, Jwts.SIG.HS512).compact();
         return new Token(jwt, user.username(), user.role());

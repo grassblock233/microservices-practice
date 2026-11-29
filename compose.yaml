@@ -65,7 +65,7 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?Set NACOS_PASSWORD in .env}
-      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-dev}
     depends_on:
       user-db:
         condition: service_healthy
@@ -106,7 +106,7 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?Set NACOS_PASSWORD in .env}
-      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-dev}
     depends_on:
       dish-db:
         condition: service_healthy
@@ -147,9 +147,7 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?Set NACOS_PASSWORD in .env}
-      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
-      HTTP_CONNECT_TIMEOUT: ${HTTP_CONNECT_TIMEOUT:-3000}
-      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-5000}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-dev}
     depends_on:
       order-db:
         condition: service_healthy
@@ -171,7 +169,7 @@ services:
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?Set NACOS_PASSWORD in .env}
-      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-dev}
       SPRING_APPLICATION_JSON: >-
         {"spring":{"cloud":{"gateway":{"server":{"webflux":{"routes":[
           {"id":"login","uri":"lb://user-service","predicates":["Method=POST","Path=/api/auth/login,false"]},

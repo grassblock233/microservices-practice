@@ -24,20 +24,25 @@ public class OrderService {
     private final OrderWriter writer;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final OrderCreationSwitch creationSwitch;
 
     public OrderService(UserClient users, DishClient dishes, OrderWriter writer,
-                        OrderRepository orders, OrderItemRepository items) {
+                        OrderRepository orders, OrderItemRepository items, OrderCreationSwitch creationSwitch) {
         this.users = users;
         this.dishes = dishes;
         this.writer = writer;
         this.orderRepository = orders;
         this.orderItemRepository = items;
+        this.creationSwitch = creationSwitch;
     }
 
     // Keep remote deduction outside the local order transaction.
     public OrderDtos.Response createOrder(OrderDtos.Request r) {
         var stock = new StockDtos.Request(r.merchantId(), r.items().stream()
                 .map(i -> new StockDtos.Item(i.dishId(), i.quantity())).toList()).normalized();
+        if (!creationSwitch.isEnabled()) {
+            throw new ApiException(503, "ORDER_CREATION_DISABLED", "暂时停止下单");
+        }
         users.requireActive(r.userId());
         var id = UUID.randomUUID().toString();
         List<StockDtos.Snapshot> snapshots;

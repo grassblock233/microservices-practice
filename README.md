@@ -83,14 +83,14 @@ flowchart TD
 
 ## 当前实现与目录
 
-默认入口为三个独立的 Spring Boot 微服务，`monolith/` 为原单体应用。三个服务各自拥有数据库，并注册到 Nacos；订单服务通过服务发现调用用户、菜品服务
+默认部署包含一个网关和三个独立的 Spring Boot 业务服务，`monolith/` 为原单体应用。四个服务均注册到 Nacos，三个业务服务各自拥有数据库；订单服务通过 OpenFeign 和 Spring Cloud LoadBalancer 调用用户、菜品服务。宿主机通过网关访问业务 API。
 
-| 服务 | 宿主机端口 | 职责 | 独立数据库 / 账号 |
-|---|---|---|---|
-| `gateway-service` | 8080 | 对外入口、服务名路由与 JWT 校验 | 无 |
-| `user-service` | 8081 | 登录、用户查询，返回有效或禁用状态 | `campus_user` / `user_app` |
-| `dish-service` | 8082 | 菜品查询、批量校验、库存扣减与释放 | `campus_dish` / `dish_app` |
-| `order-service` | 8083 | 下单、保存订单快照、订单查询与失败记录 | `campus_order` / `order_app` |
+| 服务 | 容器监听端口 | 宿主机端口 | 职责 | 独立数据库 / 账号 |
+|---|---|---|---|---|
+| `gateway-service` | 8080 | 8080（默认，可用 `GATEWAY_PORT` 覆盖） | 对外入口、服务名路由与 JWT 校验 | 无 |
+| `user-service` | 8081 | 不发布 | 登录、用户查询，返回有效或禁用状态 | `campus_user` / `user_app` |
+| `dish-service` | 8082 | 不发布 | 菜品查询、下单时批量校验并扣减库存 | `campus_dish` / `dish_app` |
+| `order-service` | 8083 | 不发布 | 下单、保存订单快照、订单查询与失败日志 | `campus_order` / `order_app` |
 
 ```text
 monolith/                 原单体工程
@@ -131,8 +131,11 @@ sudo docker compose up -d nacos
 
 Nacos 需使用三个端口：`http://localhost:18080/`（控制台）、`localhost:8848`（服务端 HTTP API）、`localhost:9848`（SDK gRPC，非浏览器页面），均只绑定回环地址。容器内应用需通过 `nacos:8848` 访问注册中心
 
-### 3. 启动全部服务&验证健康状态
+在控制台创建 `dev` 和 `test` 两个命名空间：显示名称和实际 ID 都要分别填 `dev`、`test`。分别进入两个命名空间，将 [`dev` 模板](nacos-config/dev/campus-takeaway.yaml)和 [`test` 模板](nacos-config/test/campus-takeaway.yaml)手动发布到各自的命名空间。两套环境都使用 Data ID `campus-takeaway.yaml`、Group `DEFAULT_GROUP` 和 YAML 格式
 
+### 3. 启动服务、选择环境和验收
+
+首次启动前，在 `.env` 中设置 `NACOS_NAMESPACE=dev`（默认，本地开发及验收）或 `NACOS_NAMESPACE=test`（测试或演示），并先在控制台发布所选环境的配置。
 
 ```bash
 sudo docker compose up -d --build --wait
@@ -141,12 +144,7 @@ sudo docker compose ps
 
 启动结果应包含 Nacos、网关、三个业务服务、三个 MySQL。统一业务入口是 `http://localhost:8080`（默认）；外部健康检查使用网关的 `/actuator/health`。
 
-在 Nacos 控制台选择默认命名空间（或 `.env` 中配置的命名空间）和 `CAMPUS_TAKEAWAY_GROUP`，确认网关和三个业务服务均已注册、实例已启用且健康。
-
-> [!NOTE]
-> 使用自定义命名空间时，需要先在Nacos控制台创建，再把实际 Namespace ID 填入 `.env` 的 `NACOS_NAMESPACE`中，重新执行启动命令
-
-认证脚本不修改订单或库存。冒烟脚本则实际创建一笔订单、消耗两份库存，核对订单快照与库存变化，同时验证跨用户下单 `403` 和本人请求不存在菜品 `404` 不改变数据。可设置 `GATEWAY_URL`、`NACOS_CONSOLE_URL`、`SMOKE_MERCHANT_ID` 和 `SMOKE_DISH_ID`。运行脚本前请确保测试菜品库存足够。
+在 Nacos 控制台的服务列表选择所用命名空间和注册 Group `CAMPUS_TAKEAWAY_GROUP`，确认网关和三个业务服务均已注册、实例已启用且健康。
 
 ### 4. 停止服务
 
@@ -158,7 +156,7 @@ sudo docker compose ps
 
 ## 网关 API 与测试账号
 
-网关启动配置和四条路由均在根目录 [compose.yaml](compose.yaml) 的 `gateway-service` 下声明；路由由 `SPRING_APPLICATION_JSON` 注入网关。访问规则见[网关路由与角色权限](docs/security.md#网关路由与角色权限)。
+默认部署的网关端口映射、环境变量和四条路由在根目录 [compose.yaml](compose.yaml) 的 `gateway-service` 下声明
 
 | 登录名 | 角色 | 业务身份 / 初始密码来源 |
 |---|---|---|
@@ -214,23 +212,23 @@ sudo docker compose -f compose.monolith.yaml down
 
 ## 当前项目进度
 
-当前已在第 07 周 Nacos 服务注册与发现基础上，编写第 08 周 OpenFeign 与负载均衡实现；第 08 周部署与测试待使用者运行。累计进度如下：
+当前代码已实现第 10 周的 Nacos 配置中心与下单开关。Nacos 控制台发布后、不重启订单服务的关闭与恢复流程尚无现场验收记录；累计进度如下：
 
 - 完成项目选题、业务背景、目标用户、功能模块和订单状态设计
-- 完成 [项目提案](docs/project-proposal.md)：项目名称、目标用户、优先业务场景与订单、菜品两个核心模型
+- 完成 [项目提案](docs/archived/project-proposal.md)：项目名称、目标用户、优先业务场景与订单、菜品两个核心模型
 - 实现 `monolith` 单体应用、问候接口、actuator 健康检查、菜品查询、订单创建、学生订单列表与订单详情
 - 使用 MySQL 与 Spring Data JPA 持久化订单及明细，并提供容器化配置
-- 拆分用户、菜品、订单三个独立服务与数据库，实现 RestTemplate 调用、库存幂等、失败补偿及恢复记录
-- 接入 Nacos 3.2.4 服务注册与发现：三个服务注册到 `CAMPUS_TAKEAWAY_GROUP`，订单服务按实例 URI 动态调用用户、菜品服务，已移除固定地址配置
-- 第 08 周改用 OpenFeign + LoadBalancer，保留超时、错误映射和补偿机制，新增双实例 Compose、Feign 测试及端到端脚本
-- 完成微服务 Compose 部署与健康、成功下单、依赖资源不存在及用户禁用的冒烟验收；三个工程共 43 个测试通过
-- 接入 JWT 登录与网关角色鉴权
+- 拆分用户、菜品、订单三个独立服务与数据库。拆分阶段曾完成 Compose 冒烟验收，三个工程共 43 个测试通过；该数量不是当前四个工程的测试总数
+- 第 07 周接入 Nacos 服务注册与发现，移除订单服务对用户、菜品服务的固定地址配置
+- [第 08 周](docs/homework/week-08/index.md)改用 OpenFeign + LoadBalancer，历史记录包含订单服务测试、双菜品实例负载均衡和端到端故障恢复验收
+- [第 09 周](docs/homework/week-09/index.md)接入网关、JWT 登录与角色鉴权；HTTP 验收记录来自网关路由迁移前的部署
+- 第 10 周为四个服务接入 Nacos 配置导入，提供 `dev` / `test` 模板；订单服务支持运行时刷新下单开关，并提供关闭时拒绝下单的单测和交互式验收脚本
 
 ### 尚未实现
 
 [功能模块划分](#功能模块划分) 为完整规划。目前已实现网关登录认证、角色鉴权、用户查询、菜品查询、跨服务下单和订单查询；商家管理、支付及配送等模块仍待实现。
 
-微服务治理方面，当前使用 Spring Cloud LoadBalancer 选择发现到的实例；为避免写操作超时后重复执行，显式关闭自动重试。熔断未启用，配置中心和跨服务事务尚未实现；扣减与保存订单之间的故障需人工核对。以下能力也不在本课程当前实现范围内：
+微服务治理方面，当前使用 Spring Cloud LoadBalancer 选择发现到的实例；为避免写操作超时后重复执行，显式关闭自动重试。熔断未启用，跨服务事务尚未实现；扣减与保存订单之间的故障需人工核对。以下能力也不在本课程当前实现范围内：
 
 - 真实支付、真实退款等支付系统
 - 真实地图导航、实时轨迹和路径规划

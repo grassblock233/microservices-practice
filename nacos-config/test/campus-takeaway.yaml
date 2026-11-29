@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 5000
+logging:
+  level:
+    root: WARN
+campus:
+  auth:
+    jwt-ttl-seconds: 1800
+  order:
+    creation-enabled: true

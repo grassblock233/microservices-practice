@@ -1,15 +1,23 @@
 server:
   port: ${SERVER_PORT:8081}
 spring:
+  config:
+    import:
+      - optional:nacos:campus-takeaway.yaml?group=DEFAULT_GROUP&refreshEnabled=true
   application:
     name: user-service
   cloud:
     nacos:
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:}
+        namespace: ${NACOS_NAMESPACE:dev}
       discovery:
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
         username: ${NACOS_USERNAME:nacos}
         password: ${NACOS_PASSWORD:}
-        namespace: ${NACOS_NAMESPACE:}
+        namespace: ${NACOS_NAMESPACE:dev}
         group: CAMPUS_TAKEAWAY_GROUP
   datasource:
     url: ${DB_URL:jdbc:mysql://user-db:3306/campus_user}

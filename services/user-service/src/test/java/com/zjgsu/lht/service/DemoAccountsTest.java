@@ -70,6 +70,6 @@ class DemoAccountsTest {
     }
 
     private static AuthService newAuthService(UserRepository repo) {
-        return new AuthService(repo, Base64.getEncoder().encodeToString(Jwts.SIG.HS512.key().build().getEncoded()));
+        return new AuthService(repo, Base64.getEncoder().encodeToString(Jwts.SIG.HS512.key().build().getEncoded()), 3600);
     }
 }
