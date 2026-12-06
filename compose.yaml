@@ -1,6 +1,24 @@
 name: campus-takeaway
 
 services:
+  rabbitmq:
+    image: rabbitmq:4.3.6-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-campus}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [campus-network]
+
   nacos:
     image: nacos/nacos-server:v3.2.4
     environment:
@@ -38,7 +56,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${USER_MYSQL_ROOT_PASSWORD:?Set USER_MYSQL_ROOT_PASSWORD in .env}
     volumes:
       - user-data:/var/lib/mysql
-      - ./scripts/microservices/user/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./scripts/init-sql/user/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     networks: [campus-network]
     healthcheck:
       test:
@@ -82,7 +100,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DISH_MYSQL_ROOT_PASSWORD:?Set DISH_MYSQL_ROOT_PASSWORD in .env}
     volumes:
       - dish-data:/var/lib/mysql
-      - ./scripts/microservices/dish/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./scripts/init-sql/dish/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     networks: [campus-network]
     healthcheck:
       test:
@@ -123,7 +141,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${ORDER_MYSQL_ROOT_PASSWORD:?Set ORDER_MYSQL_ROOT_PASSWORD in .env}
     volumes:
       - order-data:/var/lib/mysql
-      - ./scripts/microservices/order/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./scripts/init-sql/order/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     networks: [campus-network]
     healthcheck:
       test:
@@ -141,6 +159,9 @@ services:
       context: ./services/order-service
     environment:
       SERVER_PORT: 8083
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-campus}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
       DB_URL: jdbc:mysql://order-db:3306/campus_order
       DB_USERNAME: order_app
       DB_PASSWORD: ${ORDER_DB_PASSWORD:?Set ORDER_DB_PASSWORD in .env}
@@ -159,10 +180,55 @@ services:
         condition: service_healthy
     networks: [campus-network]
 
+  notification-db:
+    image: mysql:8.4.11
+    environment:
+      MYSQL_DATABASE: campus_notification
+      MYSQL_USER: notification_app
+      MYSQL_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${NOTIFICATION_MYSQL_ROOT_PASSWORD:?Set NOTIFICATION_MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - notification-data:/var/lib/mysql
+      - ./scripts/init-sql/notification/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MYSQL_PASSWORD}" mysql --protocol=TCP -h 127.0.0.1
+          -u"$${MYSQL_USER}" "$${MYSQL_DATABASE}" -e 'SELECT 1'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks: [campus-network]
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    environment:
+      SERVER_PORT: 8084
+      DB_URL: jdbc:mysql://notification-db:3306/campus_notification
+      DB_USERNAME: notification_app
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-campus}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?Set NACOS_PASSWORD in .env}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-dev}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks: [campus-network]
+
   gateway-service:
     build:
-      context: .
-      dockerfile: services/gateway-service/Dockerfile
+      context: ./services/gateway-service
     ports: ["${GATEWAY_PORT:-8080}:8080"]
     environment:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
@@ -170,13 +236,6 @@ services:
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?Set NACOS_PASSWORD in .env}
       NACOS_NAMESPACE: ${NACOS_NAMESPACE:-dev}
-      SPRING_APPLICATION_JSON: >-
-        {"spring":{"cloud":{"gateway":{"server":{"webflux":{"routes":[
-          {"id":"login","uri":"lb://user-service","predicates":["Method=POST","Path=/api/auth/login,false"]},
-          {"id":"users","uri":"lb://user-service","predicates":["Method=GET","Path=/api/users/{userId},false"]},
-          {"id":"dishes","uri":"lb://dish-service","predicates":["Method=GET","Path=/api/dishes,false"]},
-          {"id":"orders","uri":"lb://order-service","predicates":["Method=GET,POST","Path=/api/orders,/api/orders/{orderNo},false"]}
-        ]}}}}}}
     depends_on:
       user-service:
         condition: service_healthy
@@ -191,6 +250,8 @@ volumes:
   user-data:
   dish-data:
   order-data:
+  notification-data:
+  rabbit-data:
 
 networks:
   campus-network:

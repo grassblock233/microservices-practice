@@ -49,6 +49,7 @@ class OrderServiceTest {
     @Autowired OrderRepository orders;
     @MockitoSpyBean OrderItemRepository items;
     @MockitoBean DiscoveryClient discovery;
+    @MockitoBean org.springframework.amqp.rabbit.core.RabbitTemplate rabbit;
     MockRestServiceServer server;
 
     @BeforeEach

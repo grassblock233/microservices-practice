@@ -1,19 +1,15 @@
-@nacosConsoleUrl = http://localhost:18080/
-@gatewayUrl = http://localhost:8080
-@smokeUserId = student-1
-@smokeMerchantId = 10
-@smokeDishId = 1
-
-@studentPassword = 20261026
-
 ### 01 测试 Nacos 控制台可访问，并初始化本次测试
 < {%
     [
         "smoke_userActive", "smoke_beforeDish", "smoke_beforeOrders",
         "smoke_created", "smoke_orderNo", "smoke_detail",
         "smoke_afterOrders", "smoke_afterDishes",
-        "smoke_missingUserRejected", "smoke_disabledUserRejected", "smoke_missingDishRejected"
+        "smoke_missingUserRejected", "smoke_disabledUserRejected", "smoke_missingDishRejected",
+        "smoke_studentToken", "smoke_adminToken", "smoke_nonOwnerNotification404",
+        "smoke_missingNotification404", "smoke_orderNotification200"
     ].forEach(name => client.global.clear(name));
+    client.global.clear("studentToken");
+    client.global.clear("adminToken");
 %}
 GET {{nacosConsoleUrl}}
 
@@ -49,10 +45,25 @@ Content-Type: application/json
     client.test("学生登录", () => {
         client.assert(response.status === 200 && response.body.role === "STUDENT" && response.body.token);
         client.global.set("studentToken", response.body.token);
+        client.global.set("smoke_studentToken", response.body.token);
     });
 %}
 
-### 05 获取下单用户，确认未被禁用
+### 05 管理员登录（跨用户查询权限测试）
+POST {{gatewayUrl}}/api/auth/login
+Content-Type: application/json
+
+{"username":"admin","password":"{{adminPassword}}"}
+
+> {%
+    client.test("管理员登录", () => {
+        client.assert(response.status === 200 && response.body.role === "ADMIN" && response.body.token);
+        client.global.set("adminToken", response.body.token);
+        client.global.set("smoke_adminToken", response.body.token);
+    });
+%}
+
+### 06 获取下单用户，确认未被禁用
 GET {{gatewayUrl}}/api/users/{{smokeUserId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -65,7 +76,7 @@ Accept: application/json
     });
 %}
 
-### 06 确认库存，保存下单前库存状态
+### 07 确认库存，保存下单前库存状态
 GET {{gatewayUrl}}/api/dishes?merchantId={{smokeMerchantId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -73,14 +84,14 @@ Accept: application/json
 > {%
     client.test("测试菜品已上架且库存至少为 2", () => {
         client.assert(response.status === 200);
-        const dishId = Number(client.variables.file.get("smokeDishId"));
+        const dishId = Number(client.variables.environment.get("smokeDishId"));
         const dish = response.body.find(row => row.id === dishId);
         client.assert(dish !== undefined && dish.stock >= 2, "测试菜品必须上架且至少剩余两份");
         client.global.set("smoke_beforeDish", JSON.stringify(dish));
     });
 %}
 
-### 07 保存下单前订单状态
+### 08 保存下单前订单状态
 GET {{gatewayUrl}}/api/orders?userId={{smokeUserId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -92,7 +103,7 @@ Accept: application/json
     });
 %}
 
-### 08 创建订单(同一id商品两份)
+### 09 创建订单(同一id商品两份)
 POST {{gatewayUrl}}/api/orders
 Authorization: Bearer {{studentToken}}
 Content-Type: application/json
@@ -126,7 +137,7 @@ Accept: application/json
     });
 %}
 
-### 09 查询订单详情
+### 10 查询订单详情
 GET {{gatewayUrl}}/api/orders/{{smoke_orderNo}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -140,7 +151,7 @@ Accept: application/json
         client.assert(detail.status === created.status && detail.status === "PENDING_PAYMENT", "订单状态不一致");
         client.assert(Array.isArray(detail.items) && detail.items.length === 1, "重复菜品应合并");
         const item = detail.items[0];
-        client.assert(item.dishId === Number(client.variables.file.get("smokeDishId")) && item.quantity === 2,
+        client.assert(item.dishId === Number(client.variables.environment.get("smokeDishId")) && item.quantity === 2,
             "合并后的菜品或数量错误");
 
         function cents(value) {
@@ -160,7 +171,7 @@ Accept: application/json
     });
 %}
 
-### 10 保存下单后订单列表，确认订单只增加一笔
+### 11 保存下单后订单列表，确认订单只增加一笔
 GET {{gatewayUrl}}/api/orders?userId={{smokeUserId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -175,7 +186,7 @@ Accept: application/json
     });
 %}
 
-### 11 保存下单后菜品列表，确认库存扣减两份
+### 12 保存下单后菜品列表，确认库存扣减两份
 GET {{gatewayUrl}}/api/dishes?merchantId={{smokeMerchantId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -191,7 +202,25 @@ Accept: application/json
     });
 %}
 
-### 13 尝试替不存在的用户下单：预期 403 / FORBIDDEN
+### 13 学生尝试查询其他用户订单：预期 403
+GET {{gatewayUrl}}/api/orders?userId=student-2
+Authorization: Bearer {{studentToken}}
+Accept: application/json
+
+> {%
+    client.test("学生不能查询其他用户订单", () => client.assert(response.status === 403));
+%}
+
+### 14 管理员查询其他用户订单：预期 200
+GET {{gatewayUrl}}/api/orders?userId=student-2
+Authorization: Bearer {{adminToken}}
+Accept: application/json
+
+> {%
+    client.test("管理员可以查询其他用户订单", () => client.assert(response.status === 200));
+%}
+
+### 15 尝试替不存在的用户下单：预期 403 / FORBIDDEN
 POST {{gatewayUrl}}/api/orders
 Authorization: Bearer {{studentToken}}
 Content-Type: application/json
@@ -210,8 +239,8 @@ Accept: application/json
       "quantity": 1
     }
   ],
-  "deliveryAddress": "冒烟测试宿舍",
-  "remark": "week-07 nacos smoke"
+  "deliveryAddress": "宿舍",
+  "remark": "10"
 }
 
 > {%
@@ -222,7 +251,7 @@ Accept: application/json
     });
 %}
 
-### 14 尝试替禁用用户下单：预期 403 / FORBIDDEN
+### 16 尝试替禁用用户下单：预期 403 / FORBIDDEN
 POST {{gatewayUrl}}/api/orders
 Authorization: Bearer {{studentToken}}
 Content-Type: application/json
@@ -253,7 +282,7 @@ Accept: application/json
     });
 %}
 
-### 15 菜品不存在：预期 404 / DISH_NOT_FOUND
+### 17 菜品不存在：预期 404 / DISH_NOT_FOUND
 POST {{gatewayUrl}}/api/orders
 Authorization: Bearer {{studentToken}}
 Content-Type: application/json
@@ -281,7 +310,7 @@ Accept: application/json
     });
 %}
 
-### 16 异常下单后订单列表应完全不变
+### 18 异常下单后订单列表应完全不变
 GET {{gatewayUrl}}/api/orders?userId={{smokeUserId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -295,7 +324,7 @@ Accept: application/json
     });
 %}
 
-### 17 异常下单后菜品列表应完全不变
+### 19 异常下单后菜品列表应完全不变
 GET {{gatewayUrl}}/api/dishes?merchantId={{smokeMerchantId}}
 Authorization: Bearer {{studentToken}}
 Accept: application/json
@@ -305,5 +334,53 @@ Accept: application/json
         client.assert(response.status === 200, "预期 200，实际 " + response.status);
         client.assert(JSON.stringify(response.body) === client.global.get("smoke_afterDishes"), "异常请求改变了菜品或库存");
         client.log("PASS rejected requests left inventory unchanged; orderNo=" + client.global.get("smoke_orderNo"));
+    });
+%}
+
+### 20 匿名查询订单通知：预期 401
+GET {{gatewayUrl}}/api/notifications/orders/{{smoke_orderNo}}
+Accept: application/json
+
+> {%
+    client.test("匿名通知查询被拒绝", () => client.assert(response.status === 401));
+%}
+
+### 21 非订单所有者查询通知：预期 404
+GET {{gatewayUrl}}/api/notifications/orders/{{smoke_orderNo}}
+Authorization: Bearer {{adminToken}}
+Accept: application/json
+
+> {%
+    client.test("非订单所有者看不到通知", () => {
+        client.assert(response.status === 404);
+        client.global.set("smoke_nonOwnerNotification404", "true");
+    });
+%}
+
+### 22 查询不存在订单的通知：预期 404
+GET {{gatewayUrl}}/api/notifications/orders/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{studentToken}}
+Accept: application/json
+
+> {%
+    client.test("不存在订单的通知返回 404", () => {
+        client.assert(response.status === 404);
+        client.global.set("smoke_missingNotification404", "true");
+    });
+%}
+
+### 23 学生查询本人订单通知：消费者处理后预期 200
+GET {{gatewayUrl}}/api/notifications/orders/{{smoke_orderNo}}
+Authorization: Bearer {{studentToken}}
+Accept: application/json
+
+> {%
+    client.test("本人订单通知已生成", () => {
+        client.assert(response.status === 200, "通知可能尚未消费；等待 notification-service 处理后重试");
+        client.assert(response.body.orderNo === client.global.get("smoke_orderNo"));
+        client.assert(response.body.message === "订单已创建");
+        client.assert(typeof response.body.eventId === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(response.body.eventId));
+        client.global.set("smoke_orderNotification200", "true");
     });
 %}

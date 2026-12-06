@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT_DIR"
 for dependency in docker curl python3; do
   command -v "$dependency" >/dev/null || { echo "缺少命令: $dependency" >&2; exit 1; }
 done
 DC=(docker compose --project-directory "$ROOT_DIR" -f "$ROOT_DIR/compose.yaml" -f "$ROOT_DIR/compose.scale.yaml")
-source "$ROOT_DIR/scripts/auth-test.sh"
+source "$ROOT_DIR/scripts/test/auth-test.sh"
 GATEWAY_URL=${GATEWAY_URL:-http://localhost:8080}
 E2E_USER_ID=${E2E_USER_ID:-student-1}
 E2E_MERCHANT_ID=${E2E_MERCHANT_ID:-10}

@@ -7,6 +7,35 @@ spring:
   application:
     name: gateway-service
   cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: login
+              uri: lb://user-service
+              predicates:
+                - Method=POST
+                - Path=/api/auth/login,false
+            - id: users
+              uri: lb://user-service
+              predicates:
+                - Method=GET
+                - Path=/api/users/{userId},false
+            - id: dishes
+              uri: lb://dish-service
+              predicates:
+                - Method=GET
+                - Path=/api/dishes,false
+            - id: orders
+              uri: lb://order-service
+              predicates:
+                - Method=GET,POST
+                - Path=/api/orders,/api/orders/{orderNo},false
+            - id: notifications
+              uri: lb://notification-service
+              predicates:
+                - Method=GET
+                - Path=/api/notifications/orders/{orderNo},false
     nacos:
       config:
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}

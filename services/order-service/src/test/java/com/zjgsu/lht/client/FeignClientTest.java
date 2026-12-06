@@ -43,6 +43,9 @@ import static org.mockito.Mockito.when;
 })
 @ActiveProfiles("test")
 class FeignClientTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    org.springframework.amqp.rabbit.core.RabbitTemplate rabbit;
+
     private static final String SNAPSHOT =
             "[{\"dishId\":1,\"dishName\":\"鸡腿饭\",\"unitPrice\":12.50,\"quantity\":3}]";
     private static final ExecutorService HTTP_THREADS = Executors.newVirtualThreadPerTaskExecutor();

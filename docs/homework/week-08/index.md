@@ -31,7 +31,7 @@ curl -fsS http://localhost:8083/actuator/health
 curl -fsS http://localhost:8081/api/users/student-1
 sudo docker compose -f compose.yaml -f compose.scale.yaml exec -T --index 1 dish-service \
   curl -fsS "http://localhost:8082/api/dishes?merchantId=10"
-sudo bash scripts/e2e-test.sh
+sudo bash scripts/test/e2e-test.sh
 ```
 
 E2E 使用用户 `student-1`、商家 `10`、菜品 `1`，可通过脚本环境变量覆盖。运行前需确认用户有效、菜品上架且至少剩余两份库存；脚本会创建并保留一个真实订单、消耗两份库存，并短暂暂停后恢复依赖服务。重复运行需保证库存充足，验证期间避免并发修改数据。
@@ -62,7 +62,7 @@ E2E 使用用户 `student-1`、商家 `10`、菜品 `1`，可通过脚本环境�
 
 ```bash
 mvn -f services/order-service/pom.xml test
-sudo bash scripts/e2e-test.sh
+sudo bash scripts/test/e2e-test.sh
 ```
 
 Java 测试需要 JDK 25 和 Maven。`FeignClientTests` 通过本机随机端口 HTTP 服务验证真实 Feign 调用，并模拟服务发现；E2E 在真实 Compose 服务之间验证同步调用及依赖不可用场景。
@@ -130,7 +130,7 @@ sudo docker compose -f compose.yaml -f compose.scale.yaml logs --no-color dish-s
 | `FeignClientTests` | 真实 Feign HTTP、双实例轮询、业务错误、依赖故障、异常 JSON、远端写入后响应超时、补偿失败 |
 | `OrderFlowTests` | 正常下单、合并菜品、价格快照、无可用实例、超时、订单事务回滚、补偿和提交结果核对 |
 | `StockServiceTests` | 菜品服务库存操作逻辑，配合订单侧测试验证协作边界 |
-| `scripts/e2e-test.sh` | 真实服务正常下单、JSON 与库存校验、双实例日志关联、依赖不可用与恢复后的数据一致性 |
+| `scripts/test/e2e-test.sh` | 真实服务正常下单、JSON 与库存校验、双实例日志关联、依赖不可用与恢复后的数据一致性 |
 
 E2E 分别暂停 `user-service` 和全部 `dish-service` 实例，断言响应为 503 或 504、错误体包含明确错误码和说明，且没有新增成功订单。恢复依赖后，通过不会扣库存的预校验请求确认调用链可用，最后对比订单与库存。故障注入位于校验阶段，写操作已经执行但响应超时的情况由 Java 测试单独覆盖。
 
@@ -149,7 +149,7 @@ mvn -f services/order-service/pom.xml test
 准备好第一部分的双实例环境，确认测试菜品至少剩余两份库存，再从仓库根目录执行：
 
 ```bash
-sudo bash scripts/e2e-test.sh
+sudo bash scripts/test/e2e-test.sh
 ```
 
 脚本会自动定位仓库根目录、解析业务 JSON、断言状态与数据，并在正常结束或异常退出时尝试恢复本次暂停的服务。若提示自动恢复失败，按提示手动恢复对应服务后再进行下一次验证。

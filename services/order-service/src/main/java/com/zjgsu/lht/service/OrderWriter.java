@@ -2,25 +2,31 @@ package com.zjgsu.lht.service;
 
 import com.zjgsu.lht.dto.OrderDtos;
 import com.zjgsu.lht.dto.StockDtos;
+import com.zjgsu.lht.messaging.OrderCreated;
 import com.zjgsu.lht.model.Order;
 import com.zjgsu.lht.model.OrderItem;
 import com.zjgsu.lht.repository.OrderItemRepository;
 import com.zjgsu.lht.repository.OrderRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class OrderWriter {
     private final OrderRepository orders;
     private final OrderItemRepository items;
+    private final ApplicationEventPublisher events;
 
-    public OrderWriter(OrderRepository orders, OrderItemRepository items) {
+    public OrderWriter(OrderRepository orders, OrderItemRepository items, ApplicationEventPublisher events) {
         this.orders = orders;
         this.items = items;
+        this.events = events;
     }
 
     @Transactional
@@ -47,6 +53,8 @@ public class OrderWriter {
             items.save(i);
         }
         items.flush();
+        events.publishEvent(new OrderCreated(UUID.randomUUID().toString(), "OrderCreated", id,
+                r.userId(), r.merchantId(), Instant.now().toString()));
         return new OrderDtos.Response(id, total, o.getStatus());
     }
 }

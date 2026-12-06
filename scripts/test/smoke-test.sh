@@ -8,8 +8,8 @@ for command in curl python3 docker; do
 done
 # 读取环境变量
 NACOS_CONSOLE_URL=${NACOS_CONSOLE_URL:-http://localhost:18080/}
-ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-source "$ROOT_DIR/scripts/auth-test.sh"
+ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+source "$ROOT_DIR/scripts/test/auth-test.sh"
 DC=(docker compose --project-directory "$ROOT_DIR" -f "$ROOT_DIR/compose.yaml")
 GATEWAY_URL=${GATEWAY_URL:-http://localhost:8080}
 SMOKE_USER_ID=${SMOKE_USER_ID:-student-1}

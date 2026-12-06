@@ -1,6 +1,11 @@
 server:
   port: ${SERVER_PORT:8083}
 spring:
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 3s
   config:
     import:
       - optional:nacos:campus-takeaway.yaml?group=DEFAULT_GROUP&refreshEnabled=true&preference=remote
@@ -46,6 +51,9 @@ spring:
     deserialization:
       accept-float-as-int: false
 management:
+  health:
+    rabbit:
+      enabled: false
   endpoints:
     web:
       exposure:

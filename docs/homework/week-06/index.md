@@ -23,7 +23,7 @@
 ```bash
 sudo docker compose config --quiet
 sudo docker compose up -d --build --wait
-bash scripts/smoke-test.sh
+bash scripts/test/smoke-test.sh
 ```
 
 本次创建订单 `34aace04-b269-4278-89d5-741ff214ca6e`，订单容器通过 `RestTemplate` 真实访问用户、菜品容器，最终返回 201，金额 25.00，库存由 18 变为 16。三个应用与各自数据库独立运行，服务边界对应的跨服务流程已贯通。
@@ -87,9 +87,9 @@ mvn -f services/order-service/pom.xml test
 
 | 数据库服务名 | 独立数据库 | 应用账号 | 命名数据卷 | 初始化脚本 |
 |---|---|---|---|---|
-| `user-db` | `campus_user` | `user_app` | `user-data` | [user/init.sql](../../../scripts/microservices/user/init.sql) |
-| `dish-db` | `campus_dish` | `dish_app` | `dish-data` | [dish/init.sql](../../../scripts/microservices/dish/init.sql) |
-| `order-db` | `campus_order` | `order_app` | `order-data` | [order/init.sql](../../../scripts/microservices/order/init.sql) |
+| `user-db` | `campus_user` | `user_app` | `user-data` | [user/init.sql](../../../scripts/init-sql/user/init.sql) |
+| `dish-db` | `campus_dish` | `dish_app` | `dish-data` | [dish/init.sql](../../../scripts/init-sql/dish/init.sql) |
+| `order-db` | `campus_order` | `order_app` | `order-data` | [order/init.sql](../../../scripts/init-sql/order/init.sql) |
 
 三个数据库不映射宿主机端口，分别挂载 `/var/lib/mysql`。业务密码和 root 密码由 [.env.example](../../../.env.example) 中对应的六个变量注入，各应用只持有自身业务账号的凭据。数据库初始化表及同库外键不涉及其他服务的数据表。
 
@@ -123,10 +123,10 @@ campus-takeaway-order-service-1
 
 ### 脚本与执行命令
 
-[冒烟脚本](../../../scripts/smoke-test.sh) 可从仓库根目录直接运行，依赖 `curl` 与 `python3`。脚本逐一检查健康、用户、菜品、订单、库存操作及失败场景；错误状态码、错误业务码或数据断言不符合预期时非零退出。每次运行会实际创建一笔订单并扣减两份库存。
+[冒烟脚本](../../../scripts/test/smoke-test.sh) 可从仓库根目录直接运行，依赖 `curl` 与 `python3`。脚本逐一检查健康、用户、菜品、订单、库存操作及失败场景；错误状态码、错误业务码或数据断言不符合预期时非零退出。每次运行会实际创建一笔订单并扣减两份库存。
 
 ```bash
-bash scripts/smoke-test.sh
+bash scripts/test/smoke-test.sh
 ```
 
 ### 成功请求与实际数据变化

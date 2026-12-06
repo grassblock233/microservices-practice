@@ -3,7 +3,7 @@
 # Resolve .env relative to this script, not to the caller's working directory.
 load_auth_test_env() {
   local env_file
-  env_file=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/.env || return 1
+  env_file=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)/.env || return 1
   if [[ ! -r "$env_file" ]]; then
     printf 'FAIL 无法读取项目环境文件: %s\n' "$env_file" >&2
     return 1

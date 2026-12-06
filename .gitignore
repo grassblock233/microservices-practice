@@ -5,3 +5,5 @@
 
 **/target/
 *.log
+.venv
+scripts/http-client.env.json

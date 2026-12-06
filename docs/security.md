@@ -12,7 +12,7 @@
 
 ## 网关路由与角色权限
 
-默认入口为 `http://localhost:8080`。启动配置和四条路由均声明在根目录 [`compose.yaml`](../compose.yaml) 的 `gateway-service` 下；Compose 通过 `SPRING_APPLICATION_JSON` 注入路由。`lb://` 目标由网关根据 Nacos 服务发现结果选择实例，不使用固定的容器 IP。
+默认入口为 `http://localhost:8080`。五条路由定义在网关模块的 [`application.yml`](../services/gateway-service/src/main/resources/application.yml) 中；根目录 [`compose.yaml`](../compose.yaml) 提供端口、JWT 密钥和 Nacos 连接配置，不再注入路由。`lb://` 目标由网关根据 Nacos 服务发现结果选择实例，不使用固定的容器 IP。
 
 | 路由 ID | 方法与路径 | 目标 | 访问规则 |
 | --- | --- | --- | --- |
@@ -22,6 +22,7 @@
 | `dishes` | `GET /api/dishes?merchantId=…` | `lb://dish-service` | 两种角色均可访问 |
 | `orders` | `POST /api/orders` | `lb://order-service` | 只允许 `STUDENT`，请求体中的 `userId` 必须是本人 |
 | `orders` | `GET /api/orders?userId=…`、`GET /api/orders/{orderNo}` | `lb://order-service` | `STUDENT` 只查自己的订单；`ADMIN` 可跨用户查询 |
+| `notifications` | `GET /api/notifications/orders/{orderNo}` | `lb://notification-service` | 网关校验 JWT，通知服务仅返回请求者本人的通知 |
 | — | `/internal/**` | 不配置路由 | 不经网关暴露；库存接口保留内部 Feign 调用 |
 
 ## 防止绕过网关

@@ -249,7 +249,7 @@ docker compose ps
 curl -f http://localhost:8081/actuator/health
 curl -f http://localhost:8082/actuator/health
 curl -f http://localhost:8083/actuator/health
-bash scripts/smoke-test.sh
+bash scripts/test/smoke-test.sh
 docker compose down
 ```
 
@@ -276,6 +276,6 @@ docker compose down
 
 三个服务已按本设计实现，开发阶段自动测试共 40 项通过（用户 4、菜品 14、订单 22），失败、错误、跳过均为 0。首次库存操作采用唯一键插入认领，避免赋值主键实体的 ORM 合并覆盖并发提交的释放终态。
 
-本机执行 `sudo docker compose up -d --build --wait` 后，三个应用与三个 MySQL 容器均为 Healthy。随后执行 `bash scripts/smoke-test.sh`，三个健康接口均返回 200 / UP，跨服务下单返回 201，订单号为 `34aace04-b269-4278-89d5-741ff214ca6e`，金额 25.00，菜品 1 库存从 18 减至 16；不存在用户、禁用用户、不存在菜品分别返回 404 / `USER_NOT_FOUND`、409 / `USER_DISABLED`、404 / `DISH_NOT_FOUND`，失败请求后的学生订单列表与商家菜品列表保持不变。
+本机执行 `sudo docker compose up -d --build --wait` 后，三个应用与三个 MySQL 容器均为 Healthy。随后执行 `bash scripts/test/smoke-test.sh`，三个健康接口均返回 200 / UP，跨服务下单返回 201，订单号为 `34aace04-b269-4278-89d5-741ff214ca6e`，金额 25.00，菜品 1 库存从 18 减至 16；不存在用户、禁用用户、不存在菜品分别返回 404 / `USER_NOT_FOUND`、409 / `USER_DISABLED`、404 / `DISH_NOT_FOUND`，失败请求后的学生订单列表与商家菜品列表保持不变。
 
 具体请求、状态码、数据断言和终端记录见 [week-06 实践记录](homework/week-06/index.md)。

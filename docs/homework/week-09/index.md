@@ -29,7 +29,7 @@ done
 read -rsp '学生演示密码: ' DEMO_STUDENT_PASSWORD; echo
 export DEMO_STUDENT_PASSWORD
 GATEWAY_URL=${GATEWAY_URL:-http://localhost:8080}
-source scripts/auth-test.sh
+source scripts/test/auth-test.sh
 gateway_login_json student1 DEMO_STUDENT_PASSWORD |
   curl -fsS -H 'Content-Type: application/json' --data-binary @- "$GATEWAY_URL/api/auth/login" |
   python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["username"], r["role"])'
@@ -66,7 +66,7 @@ unset TOKEN
 
 ## 测试脚本
 
-**实现思路。** [`scripts/auth-test.sh`](../../../scripts/auth-test.sh) 使用 `curl` 请求真实网关，使用 Python 验证健康响应、登录结果和 JWT 声明，并断言未登录、正确与错误登录、角色授权、跨用户访问、伪造头及内部路径隔离。脚本不发起预期成功的下单请求，不输出密码、JWT 或密钥。
+**实现思路。** [`scripts/test/auth-test.sh`](../../../scripts/test/auth-test.sh) 使用 `curl` 请求真实网关，使用 Python 验证健康响应、登录结果和 JWT 声明，并断言未登录、正确与错误登录、角色授权、跨用户访问、伪造头及内部路径隔离。脚本不发起预期成功的下单请求，不输出密码、JWT 或密钥。
 
 **运行命令。** 在仓库根目录执行，需要 `curl`、`python3` 和已初始化的演示账号：
 
@@ -74,7 +74,7 @@ unset TOKEN
 read -rsp '学生演示密码: ' DEMO_STUDENT_PASSWORD; echo
 read -rsp '管理员演示密码: ' DEMO_ADMIN_PASSWORD; echo
 export DEMO_STUDENT_PASSWORD DEMO_ADMIN_PASSWORD
-bash scripts/auth-test.sh
+bash scripts/test/auth-test.sh
 ```
 
 **运行结果。** 本机部署通过全部 **19 个 HTTP 用例**、两份 JWT 声明检查，以及健康状态和越权订单错误码断言。脚本退出码为 `0`，末行输出 `PASS 网关认证与授权验收全部通过`。如果网络请求失败、状态码不符或内容断言失败，脚本输出 `FAIL` 并以非零状态退出。

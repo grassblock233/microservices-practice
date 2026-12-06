@@ -21,7 +21,7 @@
 
 只有订单服务监听这个 Data ID 的变更。Nacos 按整个 Data ID 通知刷新，不按 YAML 字段通知；修改共享文件中的其他值也可能触发订单服务重新读取配置。热刷新验收只修改下单开关，其他配置项不要依赖热更新，按启动配置管理。
 
-独立的认证脚本 `scripts/auth-test.sh` 固定断言 JWT 有效期为 `3600` 秒，适用于使用 `dev` 模板默认 TTL 的部署。使用 `test` 模板的默认 TTL `1800` 秒时，该脚本会因有效期断言失败；这不表示 JWT 签发异常。
+独立的认证脚本 `scripts/test/auth-test.sh` 固定断言 JWT 有效期为 `3600` 秒，适用于使用 `dev` 模板默认 TTL 的部署。使用 `test` 模板的默认 TTL `1800` 秒时，该脚本会因有效期断言失败；这不表示 JWT 签发异常。
 
 数据库连接地址、账号密码、JWT 签名密钥、Nacos 认证材料和演示账号密码仍由本地注入。不要把这些值放入 Nacos 模板，也不要提交实际的 `.env`。
 
@@ -36,7 +36,7 @@
 
 ## 交互验收与中断恢复
 
-在仓库根目录的本机交互式终端中，运行 `dev` 且只有一个健康的订单实例时，执行 `bash scripts/config-test.sh`。脚本需要 Docker、curl、Python 3 和已初始化的 `student1` 账号；密码在终端隐藏输入。Docker 必须使用本机 Unix socket，运行者必须有访问权限，且 Compose 项目名须为 `campus-takeaway`（默认值）。如网关使用非默认本机端口，显式传入 `GATEWAY_PORT`，例如 `GATEWAY_PORT=8088 bash scripts/config-test.sh`；如需提权，则使用 `sudo GATEWAY_PORT=8088 bash scripts/config-test.sh`。
+在仓库根目录的本机交互式终端中，运行 `dev` 且只有一个健康的订单实例时，执行 `bash scripts/test/config-test.sh`。脚本需要 Docker、curl、Python 3 和已初始化的 `student1` 账号；密码在终端隐藏输入。Docker 必须使用本机 Unix socket，运行者必须有访问权限，且 Compose 项目名须为 `campus-takeaway`（默认值）。如网关使用非默认本机端口，显式传入 `GATEWAY_PORT`，例如 `GATEWAY_PORT=8088 bash scripts/test/config-test.sh`；如需提权，则使用 `sudo GATEWAY_PORT=8088 bash scripts/test/config-test.sh`。
 
 脚本不读取 `.env`、不调用 Nacos 管理 API，也不要求 Nacos 管理凭据。验收期间请勿重启服务、切换环境或并行执行会改变演示学生订单或示例菜品（商家 `10`、菜品 `1`）库存的操作。
 

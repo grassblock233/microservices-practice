@@ -36,12 +36,12 @@ docker compose up -d --build --wait user-service dish-service order-service gate
 
 ## 动态配置验证
 
-**实现思路。** 订单服务的 `campus.order.creation-enabled` 是运行时开关。订单服务监听配置变化；配置为 `false` 时拒绝新建订单，为 `true` 时恢复原处理流程。脚本 [`scripts/config-test.sh`](../../../scripts/config-test.sh) 使用同一个“包含不存在菜品”的请求区分开关状态，并核对订单容器身份、订单列表和示例菜品库存未变化，避免成功创建订单或消耗库存。
+**实现思路。** 订单服务的 `campus.order.creation-enabled` 是运行时开关。订单服务监听配置变化；配置为 `false` 时拒绝新建订单，为 `true` 时恢复原处理流程。脚本 [`scripts/test/config-test.sh`](../../../scripts/test/config-test.sh) 使用同一个“包含不存在菜品”的请求区分开关状态，并核对订单容器身份、订单列表和示例菜品库存未变化，避免成功创建订单或消耗库存。
 
 **运行命令。** 使用 `dev` 环境，在仓库根目录的交互式终端运行：
 
 ```bash
-bash scripts/config-test.sh
+bash scripts/test/config-test.sh
 ```
 
 按脚本提示在 Nacos 控制台 `dev / DEFAULT_GROUP / campus-takeaway.yaml` 中将 `campus.order.creation-enabled` 从 `true` 改为 `false` 并发布；脚本观察到关闭结果后，再改回 `true` 并发布。需要 Docker、curl、Python 3、已初始化的 `student1` 账号，以及可交互的本机 Docker 环境。完整前置条件和中断处理说明见[配置指南](../../configuration.md#交互验收与中断恢复)。

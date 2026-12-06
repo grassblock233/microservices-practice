@@ -300,10 +300,10 @@ curl -sS -i http://localhost:8081/actuator/health
 
 ### 冒烟脚本检查项
 
-[scripts/smoke-test.sh](../../../scripts/smoke-test.sh) 从仓库根目录执行，依赖 `curl` 与 `python3`，`set -euo pipefail`，任一 HTTP 状态码或数据断言不符合预期即非零退出：
+[scripts/test/smoke-test.sh](../../../scripts/test/smoke-test.sh) 从仓库根目录执行，依赖 `curl` 与 `python3`，`set -euo pipefail`，任一 HTTP 状态码或数据断言不符合预期即非零退出：
 
 ```bash
-bash scripts/smoke-test.sh
+bash scripts/test/smoke-test.sh
 ```
 
 | 检查项 | 断言 |
@@ -330,7 +330,7 @@ All smoke checks passed. Keep orderNo=a67abd28-8ea3-4b62-9b3b-9a8e71c975cc for p
 脚本正常结束时退出码为 `0`。为验证失败路径，把控制台地址覆盖为不存在的端口再次执行：
 
 ```bash
-NACOS_CONSOLE_URL=http://127.0.0.1:11111/ bash scripts/smoke-test.sh
+NACOS_CONSOLE_URL=http://127.0.0.1:11111/ bash scripts/test/smoke-test.sh
 ```
 
 `curl` 连接失败返回 `(7)`，脚本以退出码 `7` 结束，没有把错误忽略后报告成功。

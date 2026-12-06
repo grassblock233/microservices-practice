@@ -91,10 +91,11 @@ flowchart TD
 | `user-service` | 8081 | 不发布 | 登录、用户查询，返回有效或禁用状态 | `campus_user` / `user_app` |
 | `dish-service` | 8082 | 不发布 | 菜品查询、下单时批量校验并扣减库存 | `campus_dish` / `dish_app` |
 | `order-service` | 8083 | 不发布 | 下单、保存订单快照、订单查询与失败日志 | `campus_order` / `order_app` |
+| `notification-service` | 8084 | 不发布 | 消费订单事件、保存与查询本人站内通知 | `campus_notification` / `notification_app` |
 
 ```text
 monolith/                 原单体工程
-services/                 网关、用户、菜品和订单四个独立 Spring Boot 工程
+services/                 网关、用户、菜品、订单和通知五个独立 Spring Boot 工程
 compose.yaml              微服务编排
 compose.scale.yaml        原多实例编排
 compose.monolith.yaml     单体应用 + 原 MySQL
@@ -114,6 +115,8 @@ openssl rand -base64 32   # 填入 NACOS_AUTH_TOKEN
 openssl rand -hex 16      # 填入 NACOS_AUTH_IDENTITY_VALUE
 openssl rand -base64 64 | tr -d '\n'; printf '\n'  # 填入 JWT_SECRET
 ```
+
+同时需补齐 .env 中其余的必须项
 
 ### 2. 首次启动并初始化 Nacos
 
@@ -172,6 +175,7 @@ sudo docker compose ps
 | `GET /api/users/{userId}` | 学生只能查本人，管理员可跨用户查询 |
 | `GET /api/dishes?merchantId=10` | 登录后可查 |
 | `POST /api/orders` | 仅学生可给本人下单 |
+| `GET /api/notifications/orders/{orderNo}` | 登录后查询本人订单的站内通知 |
 | `GET /api/orders?userId=student-1`、`GET /api/orders/{orderNo}` | 学生只能查自己的订单，管理员可跨用户查询 |
 | `POST /internal/stock/deduct` | 网关不转发；仅供订单服务在容器网络内通过 Feign 调用 |
 
@@ -185,6 +189,10 @@ curl -i http://localhost:8080/api/users/student-1 \
   -H 'Authorization: Bearer 替换为返回的 token'
 ```
 
+## 订单异步通知
+
+订单创建后由 `order-service` 发布 `OrderCreated`，`notification-service` 异步保存站内通知。RabbitMQ 配置、消息 JSON 示例及完整流程验证见 [订单创建事件与站内通知](docs/messaging.md)。
+
 ## 运行测试
 
 安装 JDK 25 和 Maven 3.9+ 后，在仓库根目录分别进入各工程执行测试：
@@ -194,6 +202,7 @@ curl -i http://localhost:8080/api/users/student-1 \
 (cd services/dish-service && mvn test)
 (cd services/order-service && mvn test)
 (cd services/gateway-service && mvn test)
+(cd services/notification-service && mvn test)
 ```
 
 ## 保留的单体版本
@@ -212,21 +221,22 @@ sudo docker compose -f compose.monolith.yaml down
 
 ## 当前项目进度
 
-当前代码已实现第 10 周的 Nacos 配置中心与下单开关。Nacos 控制台发布后、不重启订单服务的关闭与恢复流程尚无现场验收记录；累计进度如下：
+当前代码已加入订单异步通知。Nacos 控制台发布后、不重启订单服务的关闭与恢复流程尚无现场验收记录；累计进度如下：
 
 - 完成项目选题、业务背景、目标用户、功能模块和订单状态设计
 - 完成 [项目提案](docs/archived/project-proposal.md)：项目名称、目标用户、优先业务场景与订单、菜品两个核心模型
 - 实现 `monolith` 单体应用、问候接口、actuator 健康检查、菜品查询、订单创建、学生订单列表与订单详情
 - 使用 MySQL 与 Spring Data JPA 持久化订单及明细，并提供容器化配置
-- 拆分用户、菜品、订单三个独立服务与数据库。拆分阶段曾完成 Compose 冒烟验收，三个工程共 43 个测试通过；该数量不是当前四个工程的测试总数
+- 拆分用户、菜品、订单三个独立服务与数据库。拆分阶段曾完成 Compose 冒烟验收，三个工程共 43 个测试通过；该数量不是当前项目的测试总数
 - 第 07 周接入 Nacos 服务注册与发现，移除订单服务对用户、菜品服务的固定地址配置
 - [第 08 周](docs/homework/week-08/index.md)改用 OpenFeign + LoadBalancer，历史记录包含订单服务测试、双菜品实例负载均衡和端到端故障恢复验收
 - [第 09 周](docs/homework/week-09/index.md)接入网关、JWT 登录与角色鉴权；HTTP 验收记录来自网关路由迁移前的部署
 - 第 10 周为四个服务接入 Nacos 配置导入，提供 `dev` / `test` 模板；订单服务支持运行时刷新下单开关，并提供关闭时拒绝下单的单测和交互式验收脚本
+- 第 11 周接入 RabbitMQ，新增按订单号查询的异步站内通知及端到端验收脚本
 
 ### 尚未实现
 
-[功能模块划分](#功能模块划分) 为完整规划。目前已实现网关登录认证、角色鉴权、用户查询、菜品查询、跨服务下单和订单查询；商家管理、支付及配送等模块仍待实现。
+[功能模块划分](#功能模块划分) 为完整规划。目前已实现网关登录认证、角色鉴权、用户查询、菜品查询、跨服务下单、订单查询和下单站内通知；商家管理、支付及配送等模块仍待实现。
 
 微服务治理方面，当前使用 Spring Cloud LoadBalancer 选择发现到的实例；为避免写操作超时后重复执行，显式关闭自动重试。熔断未启用，跨服务事务尚未实现；扣减与保存订单之间的故障需人工核对。以下能力也不在本课程当前实现范围内：
 
