@@ -6,4 +6,4 @@
 **/target/
 *.log
 .venv
-scripts/http-client.env.json
+scripts/http-client/http-client.env.json

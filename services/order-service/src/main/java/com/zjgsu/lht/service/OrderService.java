@@ -96,6 +96,7 @@ public class OrderService {
                 .map(item -> new OrderDtos.ItemResponse(item.getDishId(), item.getDishName(),
                         item.getUnitPrice(), item.getQuantity(), item.getSubtotal()))
                 .toList();
+        log.info("event=order_queried orderNo={}", order.getOrderNo());
         return new OrderDtos.DetailResponse(order.getOrderNo(), order.getUserId(), order.getMerchantId(),
                 order.getTotalAmount(), order.getStatus(), order.getDeliveryAddress(), order.getRemark(),
                 order.getCreatedAt(), items);
